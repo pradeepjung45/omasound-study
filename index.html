@@ -1,0 +1,645 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>OmaSound Double-Blind Laptop Speaker Listening Study</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --card: #131c31;
+      --card-inner: #0f172a;
+      --fg: #f1f5f9;
+      --dim: #94a3b8;
+      --acc: #38bdf8;
+      --acc2: #a78bfa;
+      --ok: #10b981;
+      --warn: #f59e0b;
+      --bdr: #26334d;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font: 15px/1.55 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--fg);
+      padding: 28px 16px 56px;
+    }
+    .wrap { max-width: 820px; margin: 0 auto; }
+    h1 { margin: 0 0 8px; font-size: 25px; letter-spacing: -0.02em; }
+    h2 { margin: 0 0 10px; font-size: 16px; color: var(--fg); }
+    p.lead { color: var(--dim); margin: 0 0 18px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--bdr);
+      border-radius: 12px;
+      padding: 18px 20px;
+      margin-bottom: 16px;
+    }
+    .banner {
+      background: rgba(56, 189, 248, 0.08);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 13.5px;
+      color: #cbd5e1;
+      margin-bottom: 16px;
+    }
+    .warn-box {
+      display: none;
+      margin-top: 12px;
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      color: #fde68a;
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 13.5px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px;
+    }
+    label.field { display: flex; flex-direction: column; gap: 5px; font-size: 13px; color: var(--dim); }
+    input[type="text"], select, textarea {
+      background: var(--card-inner);
+      color: var(--fg);
+      border: 1px solid var(--bdr);
+      border-radius: 8px;
+      padding: 9px 11px;
+      font: inherit;
+      width: 100%;
+    }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+    button {
+      background: #1e293b;
+      color: var(--fg);
+      border: 1px solid #3b4c6b;
+      border-radius: 8px;
+      padding: 9px 15px;
+      cursor: pointer;
+      font: 600 14px/1.2 inherit;
+      transition: background 0.12s, border-color 0.12s, transform 0.06s;
+    }
+    button:hover:not(:disabled) { border-color: var(--acc); }
+    button:active:not(:disabled) { transform: translateY(1px); }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    button.active-a { background: var(--acc); color: #062134; border-color: var(--acc); }
+    button.active-b { background: var(--acc2); color: #190d38; border-color: var(--acc2); }
+    button.primary { background: var(--ok); color: #032217; border-color: var(--ok); padding: 11px 20px; font-size: 15px; }
+    button.secondary { background: #1e293b; border-color: var(--acc); color: #e0f2fe; }
+    .track-head { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: baseline; }
+    .badge {
+      font-size: 12px;
+      color: var(--dim);
+      background: var(--card-inner);
+      border: 1px solid var(--bdr);
+      border-radius: 999px;
+      padding: 3px 10px;
+    }
+    .badge.ok { color: #6ee7b7; border-color: rgba(16, 185, 129, 0.45); }
+    .bar-wrap {
+      height: 6px;
+      background: var(--card-inner);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 10px;
+      border: 1px solid var(--bdr);
+    }
+    .bar-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--acc), var(--acc2)); }
+    .choice { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+    label.opt {
+      background: var(--card-inner);
+      border: 1px solid var(--bdr);
+      border-radius: 8px;
+      padding: 8px 13px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 14px;
+    }
+    label.opt:has(input:checked) { border-color: var(--ok); background: rgba(16, 185, 129, 0.12); }
+    .small { font-size: 13px; color: var(--dim); }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; word-break: break-all; }
+    #codeBox { display: none; margin-top: 12px; }
+    #statusMsg { margin-top: 10px; font-size: 14px; min-height: 20px; }
+    .ok-text { color: #6ee7b7; }
+    .err-text { color: #fca5a5; }
+    footer { margin-top: 24px; font-size: 12.5px; color: var(--dim); line-height: 1.6; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Double-Blind Laptop Speaker Listening Study</h1>
+  <p class="lead">
+    Help evaluate an open-source Rust speaker DSP engine (<b>OmaSound</b>) in 3 minutes.
+    Every pair is loudness-matched to exact <b>-18.0 LUFS</b> (ITU-R BS.1770) and randomized — switching between <b>Sample A</b> and <b>Sample B</b> is instant and beat-synced.
+  </p>
+
+  <div class="banner">
+    <b>How to get an accurate test:</b>
+    Listen on your <b>built-in laptop speakers</b> (no headphones) at comfortable volume (~70–80%).
+    If you already use OmaSound, EasyEffects, or JamesDSP on Linux, please pause/bypass it first so the clips are not processed twice.
+    For each track, listen to both <b>Sample A</b> and <b>Sample B</b> for at least <b>3 seconds</b>, then pick whichever sounds cleaner, fuller, and less harsh.
+  </div>
+
+  <div class="card">
+    <h2>Your Playback Setup (100% Anonymous)</h2>
+    <div class="grid">
+      <label class="field">
+        Listening Device
+        <select id="device" onchange="updateDeviceWarning()">
+          <option value="laptop_speakers" selected>Built-in Laptop Speakers (Required)</option>
+          <option value="headphones">Headphones / Earbuds</option>
+          <option value="external_speakers">External / Desktop Speakers</option>
+        </select>
+      </label>
+      <label class="field">
+        Laptop Model (Optional)
+        <input id="laptop" type="text" maxlength="64" placeholder="e.g. ThinkPad P14s, MacBook Air, Dell XPS" />
+      </label>
+      <label class="field">
+        Operating System
+        <select id="os">
+          <option value="Linux">Linux</option>
+          <option value="Windows">Windows</option>
+          <option value="macOS">macOS</option>
+          <option value="Other">Other</option>
+        </select>
+      </label>
+      <label class="field">
+        Anonymous Tag / ID (Optional)
+        <input id="pid" type="text" maxlength="32" placeholder="Optional nickname or leave blank" />
+      </label>
+    </div>
+    <div id="deviceWarn" class="warn-box">
+      Please switch to your <b>built-in laptop speakers</b> for valid study results! If you submit while on headphones/external speakers, your ballot will be tagged and excluded from the laptop-speaker analysis.
+    </div>
+  </div>
+
+  <div id="tracks"></div>
+
+  <div class="card">
+    <h2>Submit Your Anonymous Vote</h2>
+    <p id="submitHint" class="small" style="margin-top:0">
+      Click to copy your 1-line Vote Code (or download JSON) once all 5 tracks are rated.
+    </p>
+    <div class="row">
+      <button id="btnAutoSubmit" class="primary" style="display:none" onclick="submitOnline()">Submit Anonymous Vote (1-Click)</button>
+      <button id="btnCopyCode" class="primary" onclick="copyVoteCode()">Copy 1-Line Vote Code</button>
+      <button class="secondary" onclick="downloadBallot()">Download Ballot JSON</button>
+    </div>
+    <div id="statusMsg"></div>
+    <div id="codeBox">
+      <p class="small" style="margin:6px 0">Your 1-line anonymous Vote Code (paste this back in the thread/form):</p>
+      <textarea id="voteCodeText" class="mono" rows="3" readonly onclick="this.select()"></textarea>
+    </div>
+  </div>
+
+  <footer id="footerCredits">
+    Loading audio attributions & cryptographic A/B key commitment...
+  </footer>
+</div>
+
+<script>
+let manifest = { tracks: [] };
+let studyConfig = {};
+const ballotId = (() => {
+  const arr = new Uint8Array(5);
+  (window.crypto || window.msCrypto).getRandomValues(arr);
+  return "P-" + Array.from(arr, b => b.toString(16).padStart(2, "0")).join("").toUpperCase();
+})();
+
+// Pre-select coarse OS label locally without recording raw UA strings
+(() => {
+  const p = (navigator.userAgent || "").toLowerCase();
+  const sel = document.getElementById("os");
+  if (p.includes("linux") && !p.includes("android")) sel.value = "Linux";
+  else if (p.includes("win")) sel.value = "Windows";
+  else if (p.includes("mac")) sel.value = "macOS";
+  else sel.value = "Other";
+})();
+
+function updateDeviceWarning() {
+  const dev = document.getElementById("device").value;
+  document.getElementById("deviceWarn").style.display = dev === "laptop_speakers" ? "none" : "block";
+}
+
+// Synchronized Web Audio A/B engine (single active track at a time)
+let audioCtx = null;
+const bufferCache = new Map(); // tid -> Promise<{bufA, bufB}>
+const trackStats = new Map();  // tid -> {listenA, listenB, switches, activeSide, lastTick}
+let activePlayer = null;       // {tid, srcA, srcB, gainA, gainB, startedAt, duration, side, timer}
+
+function getStats(tid) {
+  if (!trackStats.has(tid)) {
+    trackStats.set(tid, { listenA: 0, listenB: 0, switches: 0, activeSide: null, lastTick: 0 });
+  }
+  return trackStats.get(tid);
+}
+
+function updateTrackBadges(tid) {
+  const st = getStats(tid);
+  const el = document.getElementById(`badge_${tid}`);
+  if (!el) return;
+  const aOk = st.listenA >= 3.0;
+  const bOk = st.listenB >= 3.0;
+  el.textContent = `Heard A: ${st.listenA.toFixed(1)}s${aOk ? " ✓" : ""} · B: ${st.listenB.toFixed(1)}s${bOk ? " ✓" : ""} · Switches: ${st.switches}`;
+  el.className = "badge" + (aOk && bOk ? " ok" : "");
+}
+
+function stopActivePlayer() {
+  if (!activePlayer) return;
+  const { tid, srcA, srcB, timer } = activePlayer;
+  clearInterval(timer);
+  const st = getStats(tid);
+  const now = performance.now();
+  if (st.activeSide === "A") st.listenA += (now - st.lastTick) / 1000;
+  if (st.activeSide === "B") st.listenB += (now - st.lastTick) / 1000;
+  st.activeSide = null;
+  updateTrackBadges(tid);
+
+  try { srcA.stop(); } catch (_) {}
+  try { srcB.stop(); } catch (_) {}
+  try { srcA.disconnect(); srcB.disconnect(); } catch (_) {}
+
+  const bar = document.getElementById(`bar_${tid}`);
+  if (bar) bar.style.width = "0%";
+  const btnA = document.getElementById(`btnA_${tid}`);
+  const btnB = document.getElementById(`btnB_${tid}`);
+  if (btnA) btnA.classList.remove("active-a");
+  if (btnB) btnB.classList.remove("active-b");
+  activePlayer = null;
+}
+
+async function loadTrackBuffers(t) {
+  if (!bufferCache.has(t.id)) {
+    bufferCache.set(t.id, (async () => {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const [resA, resB] = await Promise.all([fetch(t.clip_a), fetch(t.clip_b)]);
+      if (!resA.ok || !resB.ok) throw new Error(`Failed loading audio for ${t.id}`);
+      const [arrA, arrB] = await Promise.all([resA.arrayBuffer(), resB.arrayBuffer()]);
+      const [bufA, bufB] = await Promise.all([
+        audioCtx.decodeAudioData(arrA),
+        audioCtx.decodeAudioData(arrB)
+      ]);
+      return { bufA, bufB };
+    })());
+  }
+  return bufferCache.get(t.id);
+}
+
+async function playSide(tid, side) {
+  const track = manifest.tracks.find(x => x.id === tid);
+  if (!track) return;
+  const loadEl = document.getElementById(`load_${tid}`);
+
+  if (activePlayer && activePlayer.tid === tid) {
+    if (activePlayer.side === side) return;
+    const now = performance.now();
+    const st = getStats(tid);
+    if (activePlayer.side === "A") st.listenA += (now - st.lastTick) / 1000;
+    else st.listenB += (now - st.lastTick) / 1000;
+    st.lastTick = now;
+    st.activeSide = side;
+    st.switches += 1;
+
+    const t0 = audioCtx.currentTime;
+    const fade = 0.02; // 20 ms click-free linear crossfade
+    activePlayer.gainA.gain.cancelScheduledValues(t0);
+    activePlayer.gainB.gain.cancelScheduledValues(t0);
+    activePlayer.gainA.gain.setValueAtTime(activePlayer.gainA.gain.value, t0);
+    activePlayer.gainB.gain.setValueAtTime(activePlayer.gainB.gain.value, t0);
+    activePlayer.gainA.gain.linearRampToValueAtTime(side === "A" ? 1.0 : 0.0, t0 + fade);
+    activePlayer.gainB.gain.linearRampToValueAtTime(side === "B" ? 1.0 : 0.0, t0 + fade);
+    activePlayer.side = side;
+
+    document.getElementById(`btnA_${tid}`).classList.toggle("active-a", side === "A");
+    document.getElementById(`btnB_${tid}`).classList.toggle("active-b", side === "B");
+    updateTrackBadges(tid);
+    return;
+  }
+
+  stopActivePlayer();
+  if (loadEl) loadEl.textContent = "Loading lossless FLAC...";
+  try {
+    const { bufA, bufB } = await loadTrackBuffers(track);
+    if (audioCtx.state === "suspended") await audioCtx.resume();
+    if (loadEl) loadEl.textContent = "";
+
+    const srcA = audioCtx.createBufferSource();
+    const srcB = audioCtx.createBufferSource();
+    srcA.buffer = bufA;
+    srcB.buffer = bufB;
+    srcA.loop = true;
+    srcB.loop = true;
+
+    const gainA = audioCtx.createGain();
+    const gainB = audioCtx.createGain();
+    gainA.gain.value = side === "A" ? 1.0 : 0.0;
+    gainB.gain.value = side === "B" ? 1.0 : 0.0;
+
+    srcA.connect(gainA).connect(audioCtx.destination);
+    srcB.connect(gainB).connect(audioCtx.destination);
+
+    const startTime = audioCtx.currentTime + 0.03;
+    srcA.start(startTime);
+    srcB.start(startTime);
+
+    const st = getStats(tid);
+    st.activeSide = side;
+    st.lastTick = performance.now();
+
+    const duration = Math.min(bufA.duration, bufB.duration) || 10.0;
+    const timer = setInterval(() => {
+      if (!activePlayer || activePlayer.tid !== tid) return;
+      const now = performance.now();
+      const s = getStats(tid);
+      if (s.activeSide === "A") s.listenA += (now - s.lastTick) / 1000;
+      else if (s.activeSide === "B") s.listenB += (now - s.lastTick) / 1000;
+      s.lastTick = now;
+      updateTrackBadges(tid);
+      const elapsed = Math.max(0, audioCtx.currentTime - startTime) % duration;
+      const bar = document.getElementById(`bar_${tid}`);
+      if (bar) bar.style.width = `${((elapsed / duration) * 100).toFixed(1)}%`;
+    }, 100);
+
+    activePlayer = { tid, srcA, srcB, gainA, gainB, startedAt: startTime, duration, side, timer };
+    document.getElementById(`btnA_${tid}`).classList.toggle("active-a", side === "A");
+    document.getElementById(`btnB_${tid}`).classList.toggle("active-b", side === "B");
+    updateTrackBadges(tid);
+  } catch (err) {
+    if (loadEl) loadEl.textContent = "Error loading audio clip.";
+    console.error(err);
+  }
+}
+
+function renderTracks() {
+  const root = document.getElementById("tracks");
+  root.replaceChildren();
+  if (!manifest.tracks || !manifest.tracks.length) {
+    const empty = document.createElement("div");
+    empty.className = "card";
+    empty.innerHTML = `<p class="small">No clips found yet. Run <code>python3 paper/listening_study/generate_blind_clips.py --track ...</code> first, then serve <code>paper/listening_study/site</code>.</p>`;
+    root.appendChild(empty);
+    return;
+  }
+
+  for (const t of manifest.tracks) {
+    const card = document.createElement("div");
+    card.className = "card";
+
+    const head = document.createElement("div");
+    head.className = "track-head";
+    const title = document.createElement("strong");
+    title.textContent = `${t.id.toUpperCase()} — ${t.label}`;
+    const badge = document.createElement("span");
+    badge.id = `badge_${t.id}`;
+    badge.className = "badge";
+    badge.textContent = "Heard A: 0.0s · B: 0.0s · Switches: 0";
+    head.append(title, badge);
+    card.appendChild(head);
+
+    const btnRow = document.createElement("div");
+    btnRow.className = "row";
+    const btnA = document.createElement("button");
+    btnA.id = `btnA_${t.id}`;
+    btnA.textContent = "Play Sample A";
+    btnA.onclick = () => playSide(t.id, "A");
+
+    const btnB = document.createElement("button");
+    btnB.id = `btnB_${t.id}`;
+    btnB.textContent = "Play Sample B";
+    btnB.onclick = () => playSide(t.id, "B");
+
+    const btnStop = document.createElement("button");
+    btnStop.textContent = "Stop";
+    btnStop.onclick = () => stopActivePlayer();
+
+    const loadSpan = document.createElement("span");
+    loadSpan.id = `load_${t.id}`;
+    loadSpan.className = "small";
+    btnRow.append(btnA, btnB, btnStop, loadSpan);
+    card.appendChild(btnRow);
+
+    const barWrap = document.createElement("div");
+    barWrap.className = "bar-wrap";
+    const barFill = document.createElement("div");
+    barFill.id = `bar_${t.id}`;
+    barFill.className = "bar-fill";
+    barWrap.appendChild(barFill);
+    card.appendChild(barWrap);
+
+    const choice = document.createElement("div");
+    choice.className = "choice";
+    for (const [val, txt] of [["A", "Prefer A"], ["B", "Prefer B"], ["tie", "No Preference"]]) {
+      const lbl = document.createElement("label");
+      lbl.className = "opt";
+      const inp = document.createElement("input");
+      inp.type = "radio";
+      inp.name = `pref_${t.id}`;
+      inp.value = val;
+      lbl.append(inp, document.createTextNode(" " + txt));
+      choice.appendChild(lbl);
+    }
+    card.appendChild(choice);
+
+    const strRow = document.createElement("div");
+    strRow.className = "row small";
+    const strLbl = document.createElement("label");
+    strLbl.textContent = "Preference strength: ";
+    const sel = document.createElement("select");
+    sel.id = `strength_${t.id}`;
+    sel.style.width = "auto";
+    for (const [v, name] of [
+      ["1", "1 — Very Slight"],
+      ["2", "2 — Mild"],
+      ["3", "3 — Clear (Default)"],
+      ["4", "4 — Strong"],
+      ["5", "5 — Night & Day"]
+    ]) {
+      const o = document.createElement("option");
+      o.value = v;
+      o.textContent = name;
+      if (v === "3") o.selected = true;
+      sel.appendChild(o);
+    }
+    strLbl.appendChild(sel);
+    strRow.appendChild(strLbl);
+    card.appendChild(strRow);
+
+    root.appendChild(card);
+  }
+}
+
+function renderFooter() {
+  const f = document.getElementById("footerCredits");
+  f.replaceChildren();
+  const creditsTitle = document.createElement("div");
+  const b = document.createElement("b");
+  b.textContent = "Audio Credits & Study Verification: ";
+  creditsTitle.appendChild(b);
+  const credits = (manifest.tracks || []).map(t => t.credit).filter(Boolean).join(" · ");
+  creditsTitle.appendChild(document.createTextNode(credits || "CC BY 4.0 / Public Domain."));
+  f.appendChild(creditsTitle);
+
+  if (manifest.key_commitment_sha256) {
+    const commitDiv = document.createElement("div");
+    commitDiv.className = "mono";
+    commitDiv.style.marginTop = "6px";
+    commitDiv.textContent = `Key commitment SHA-256 (${manifest.study_version || "v1"}): ${manifest.key_commitment_sha256}`;
+    f.appendChild(commitDiv);
+  }
+}
+
+function setStatus(msg, isError = false) {
+  const el = document.getElementById("statusMsg");
+  el.textContent = msg;
+  el.className = isError ? "err-text" : "ok-text";
+}
+
+function buildBallot() {
+  stopActivePlayer();
+  if (!manifest.tracks || !manifest.tracks.length) {
+    setStatus("No tracks loaded.", true);
+    return null;
+  }
+  const responses = [];
+  let shortListenTracks = [];
+  for (const t of manifest.tracks) {
+    const sel = document.querySelector(`input[name="pref_${t.id}"]:checked`);
+    if (!sel) {
+      setStatus(`Please select your preference for ${t.id.toUpperCase()} (${t.label}) before submitting.`, true);
+      return null;
+    }
+    const st = getStats(t.id);
+    if (st.listenA < 2.5 || st.listenB < 2.5) {
+      shortListenTracks.push(t.id.toUpperCase());
+    }
+    responses.push({
+      track_id: t.id,
+      preference: sel.value,
+      strength: Number(document.getElementById(`strength_${t.id}`).value),
+      listen_sec_a: Number(st.listenA.toFixed(1)),
+      listen_sec_b: Number(st.listenB.toFixed(1)),
+      switches: st.switches
+    });
+  }
+  if (shortListenTracks.length > 0) {
+    setStatus(`Please listen at least 3 seconds to both Sample A and Sample B on: ${shortListenTracks.join(", ")}.`, true);
+    return null;
+  }
+
+  return {
+    schema: "omasound-ballot-v1",
+    ballot_id: ballotId,
+    participant_id: (document.getElementById("pid").value || ballotId).trim(),
+    listening_device: document.getElementById("device").value,
+    laptop_model: (document.getElementById("laptop").value || "unknown").trim(),
+    os: document.getElementById("os").value,
+    key_commitment_sha256: manifest.key_commitment_sha256 || "",
+    timestamp_utc: new Date().toISOString(),
+    responses
+  };
+}
+
+function encodeVoteCode(ballot) {
+  const json = JSON.stringify(ballot);
+  const bytes = new TextEncoder().encode(json);
+  let bin = "";
+  for (const b of bytes) bin += String.fromCharCode(b);
+  const b64u = btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  return `OMASOUND-V1:${b64u}`;
+}
+
+async function copyVoteCode() {
+  const ballot = buildBallot();
+  if (!ballot) return;
+  const code = encodeVoteCode(ballot);
+  document.getElementById("codeBox").style.display = "block";
+  const box = document.getElementById("voteCodeText");
+  box.value = code;
+  try {
+    await navigator.clipboard.writeText(code);
+    setStatus("1-line Vote Code copied to clipboard! Paste it back in the post/chat or form.");
+  } catch (_) {
+    box.select();
+    setStatus("Vote Code ready below — copy it from the box!");
+  }
+}
+
+function downloadBallot() {
+  const ballot = buildBallot();
+  if (!ballot) return;
+  const blob = new Blob([JSON.stringify(ballot, null, 2) + "\n"], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `ballot_${ballot.ballot_id}.json`;
+  a.click();
+  setStatus("Ballot JSON downloaded! Send this file back to the study coordinator.");
+}
+
+let submittedAlready = false;
+async function submitOnline() {
+  if (submittedAlready) {
+    setStatus("Your vote was already submitted — thank you!");
+    return;
+  }
+  const ballot = buildBallot();
+  if (!ballot) return;
+  const code = encodeVoteCode(ballot);
+  const btn = document.getElementById("btnAutoSubmit");
+  btn.disabled = true;
+  setStatus("Sending anonymous vote...");
+
+  try {
+    if (studyConfig.google_form_action_url && studyConfig.google_form_entry_id) {
+      const form = new URLSearchParams();
+      form.append(studyConfig.google_form_entry_id, code);
+      await fetch(studyConfig.google_form_action_url, {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: form.toString()
+      });
+    } else if (studyConfig.formspree_url) {
+      const res = await fetch(studyConfig.formspree_url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Accept": "application/json" },
+        body: JSON.stringify({ vote_code: code, ballot })
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    } else {
+      throw new Error("Online endpoint not configured.");
+    }
+    submittedAlready = true;
+    btn.textContent = "Vote Submitted — Thank You!";
+    setStatus("Anonymous vote recorded cleanly! Thank you for helping with the OmaSound study.");
+  } catch (err) {
+    btn.disabled = false;
+    setStatus("Direct submit failed — click 'Copy 1-Line Vote Code' or 'Download Ballot JSON' instead.", true);
+    console.error(err);
+  }
+}
+
+Promise.all([
+  fetch("clips/manifest.json").then(r => r.ok ? r.json() : { tracks: [] }).catch(() => ({ tracks: [] })),
+  fetch("study_config.json").then(r => r.ok ? r.json() : {}).catch(() => ({}))
+]).then(([m, cfg]) => {
+  manifest = m;
+  studyConfig = cfg || {};
+  const hasAuto = Boolean((studyConfig.google_form_action_url && studyConfig.google_form_entry_id) || studyConfig.formspree_url);
+  if (hasAuto) {
+    document.getElementById("btnAutoSubmit").style.display = "inline-block";
+    document.getElementById("btnCopyCode").className = "secondary";
+    document.getElementById("submitHint").textContent = "Submit anonymously with 1 click below (or copy the Vote Code / download JSON).";
+  } else if (studyConfig.contact_note) {
+    document.getElementById("submitHint").textContent = studyConfig.contact_note;
+  }
+  renderTracks();
+  renderFooter();
+});
+</script>
+</body>
+</html>

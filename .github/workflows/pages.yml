@@ -1,0 +1,49 @@
+name: Deploy OmaSound Blind Listening Study
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify double-blind integrity (zero secret key leaks & valid manifest)
+        run: |
+          if find . -maxdepth 4 -name '*secret*' -not -path './.git/*' | grep -q .; then
+            echo "ERROR: secret key file detected in public study repository!" >&2
+            exit 1
+          fi
+          test -f index.html
+          test -f study_config.json
+          test -f clips/manifest.json
+          python3 -c 'import json; m=json.load(open("clips/manifest.json")); assert len(m["tracks"])==5; print("Manifest OK:", m["key_commitment_sha256"])'
+
+      - name: Setup GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload static listening study artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,69 @@
+{
+  "study_version": "omasound-p4-v1",
+  "generated_at_utc": "2026-12-20T10:10:09Z",
+  "target_lufs": -18.0,
+  "format": "flac",
+  "key_commitment_sha256": "31bcde982c32a2c71fef656f616338dbaa03adac3fd2f32f75f50d9c3daa1531",
+  "tracks": [
+    {
+      "id": "t01",
+      "label": "Hip-Hop & Sub-Bass",
+      "credit": "Griphop \u2014 Kevin MacLeod (incompetech.com), CC BY 4.0",
+      "clip_a": "clips/t01_A.flac",
+      "clip_b": "clips/t01_B.flac",
+      "duration_sec": 10.0,
+      "sample_rate": 48000,
+      "lufs_a": -18.0,
+      "lufs_b": -18.0,
+      "lufs_delta_lu": 0.0
+    },
+    {
+      "id": "t02",
+      "label": "Rock & Percussion",
+      "credit": "Big Rock \u2014 Kevin MacLeod (incompetech.com), CC BY 4.0",
+      "clip_a": "clips/t02_A.flac",
+      "clip_b": "clips/t02_B.flac",
+      "duration_sec": 10.0,
+      "sample_rate": 48000,
+      "lufs_a": -18.0,
+      "lufs_b": -18.0,
+      "lufs_delta_lu": 0.0
+    },
+    {
+      "id": "t03",
+      "label": "Cinematic & Orchestral",
+      "credit": "The Complex \u2014 Kevin MacLeod (incompetech.com), CC BY 4.0",
+      "clip_a": "clips/t03_A.flac",
+      "clip_b": "clips/t03_B.flac",
+      "duration_sec": 10.0,
+      "sample_rate": 48000,
+      "lufs_a": -18.0,
+      "lufs_b": -18.0,
+      "lufs_delta_lu": 0.0
+    },
+    {
+      "id": "t04",
+      "label": "Acoustic & Mellow",
+      "credit": "Midsummer Sky \u2014 Kevin MacLeod (incompetech.com), CC BY 4.0",
+      "clip_a": "clips/t04_A.flac",
+      "clip_b": "clips/t04_B.flac",
+      "duration_sec": 10.0,
+      "sample_rate": 48000,
+      "lufs_a": -18.0,
+      "lufs_b": -18.0,
+      "lufs_delta_lu": 0.0
+    },
+    {
+      "id": "t05",
+      "label": "Spoken Word / Voice",
+      "credit": "The City Dead-House (Walt Whitman) \u2014 LibriVox, Public Domain (CC0)",
+      "clip_a": "clips/t05_A.flac",
+      "clip_b": "clips/t05_B.flac",
+      "duration_sec": 10.0,
+      "sample_rate": 48000,
+      "lufs_a": -18.0,
+      "lufs_b": -18.0,
+      "lufs_delta_lu": 0.0
+    }
+  ]
+}

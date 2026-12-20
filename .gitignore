@@ -1,0 +1,4 @@
+# Blind-key protection: never commit unblinding keys or raw source masters
+*secret*
+raw_sources/
+.DS_Store
