@@ -226,11 +226,18 @@ function updateDeviceWarning() {
   document.getElementById("deviceWarn").style.display = dev === "laptop_speakers" ? "none" : "block";
 }
 
-// Synchronized Web Audio A/B engine (single active track at a time)
+// Synchronized Web Audio A/B engine (strictly single active track at a time, race-proof)
 let audioCtx = null;
 const bufferCache = new Map(); // tid -> Promise<{bufA, bufB}>
 const trackStats = new Map();  // tid -> {listenA, listenB, switches, activeSide, lastTick}
+const liveNodes = new Set();   // defense-in-depth registry of every started node bundle
 let activePlayer = null;       // {tid, srcA, srcB, gainA, gainB, startedAt, duration, side, timer}
+let playRequestSeq = 0;        // monotonic token canceling any stale in-flight async loads
+
+function ensureAudioCtx() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  return audioCtx;
+}
 
 function getStats(tid) {
   if (!trackStats.has(tid)) {
@@ -249,43 +256,82 @@ function updateTrackBadges(tid) {
   el.className = "badge" + (aOk && bOk ? " ok" : "");
 }
 
-function stopActivePlayer() {
-  if (!activePlayer) return;
-  const { tid, srcA, srcB, timer } = activePlayer;
-  clearInterval(timer);
-  const st = getStats(tid);
-  const now = performance.now();
-  if (st.activeSide === "A") st.listenA += (now - st.lastTick) / 1000;
-  if (st.activeSide === "B") st.listenB += (now - st.lastTick) / 1000;
-  st.activeSide = null;
-  updateTrackBadges(tid);
-
-  try { srcA.stop(); } catch (_) {}
-  try { srcB.stop(); } catch (_) {}
-  try { srcA.disconnect(); srcB.disconnect(); } catch (_) {}
-
-  const bar = document.getElementById(`bar_${tid}`);
-  if (bar) bar.style.width = "0%";
-  const btnA = document.getElementById(`btnA_${tid}`);
-  const btnB = document.getElementById(`btnB_${tid}`);
-  if (btnA) btnA.classList.remove("active-a");
-  if (btnB) btnB.classList.remove("active-b");
-  activePlayer = null;
+function clearAllTrackUi(keepLoadTid = null) {
+  for (const t of (manifest.tracks || [])) {
+    const bar = document.getElementById(`bar_${t.id}`);
+    if (bar) bar.style.width = "0%";
+    const btnA = document.getElementById(`btnA_${t.id}`);
+    const btnB = document.getElementById(`btnB_${t.id}`);
+    if (btnA) btnA.classList.remove("active-a");
+    if (btnB) btnB.classList.remove("active-b");
+    if (t.id !== keepLoadTid) {
+      const loadEl = document.getElementById(`load_${t.id}`);
+      if (loadEl) loadEl.textContent = "";
+    }
+  }
 }
+
+function stopAllLiveNodes() {
+  for (const bundle of Array.from(liveNodes)) {
+    try {
+      if (audioCtx) {
+        const now = audioCtx.currentTime;
+        bundle.gainA.gain.cancelScheduledValues(now);
+        bundle.gainB.gain.cancelScheduledValues(now);
+        bundle.gainA.gain.setValueAtTime(0.0, now);
+        bundle.gainB.gain.setValueAtTime(0.0, now);
+      }
+    } catch (_) {}
+    try { bundle.srcA.stop(); } catch (_) {}
+    try { bundle.srcB.stop(); } catch (_) {}
+    try { bundle.srcA.disconnect(); } catch (_) {}
+    try { bundle.srcB.disconnect(); } catch (_) {}
+    try { bundle.gainA.disconnect(); } catch (_) {}
+    try { bundle.gainB.disconnect(); } catch (_) {}
+    liveNodes.delete(bundle);
+  }
+}
+
+function stopActivePlayerInternal(keepLoadTid = null) {
+  if (activePlayer) {
+    const { tid, timer } = activePlayer;
+    clearInterval(timer);
+    const st = getStats(tid);
+    const now = performance.now();
+    if (st.activeSide === "A") st.listenA += Math.max(0, (now - st.lastTick) / 1000);
+    if (st.activeSide === "B") st.listenB += Math.max(0, (now - st.lastTick) / 1000);
+    st.activeSide = null;
+    updateTrackBadges(tid);
+    activePlayer = null;
+  }
+  stopAllLiveNodes();
+  clearAllTrackUi(keepLoadTid);
+}
+
+function stopActivePlayer() {
+  playRequestSeq += 1; // cancel any in-flight fetch/decode so it can never start after Stop
+  stopActivePlayerInternal(null);
+}
+
+window.addEventListener("pagehide", () => stopActivePlayer());
 
 async function loadTrackBuffers(t) {
   if (!bufferCache.has(t.id)) {
-    bufferCache.set(t.id, (async () => {
-      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const p = (async () => {
+      const ctx = ensureAudioCtx();
       const [resA, resB] = await Promise.all([fetch(t.clip_a), fetch(t.clip_b)]);
       if (!resA.ok || !resB.ok) throw new Error(`Failed loading audio for ${t.id}`);
       const [arrA, arrB] = await Promise.all([resA.arrayBuffer(), resB.arrayBuffer()]);
       const [bufA, bufB] = await Promise.all([
-        audioCtx.decodeAudioData(arrA),
-        audioCtx.decodeAudioData(arrB)
+        ctx.decodeAudioData(arrA),
+        ctx.decodeAudioData(arrB)
       ]);
       return { bufA, bufB };
-    })());
+    })().catch(err => {
+      bufferCache.delete(t.id); // allow clean retry on transient network error
+      throw err;
+    });
+    bufferCache.set(t.id, p);
   }
   return bufferCache.get(t.id);
 }
@@ -293,19 +339,22 @@ async function loadTrackBuffers(t) {
 async function playSide(tid, side) {
   const track = manifest.tracks.find(x => x.id === tid);
   if (!track) return;
+  const ctx = ensureAudioCtx();
   const loadEl = document.getElementById(`load_${tid}`);
 
+  // Fast path: seamless in-track A <-> B crossfade on the already-playing track
   if (activePlayer && activePlayer.tid === tid) {
+    playRequestSeq += 1; // supersede any stale background load from another track
     if (activePlayer.side === side) return;
     const now = performance.now();
     const st = getStats(tid);
-    if (activePlayer.side === "A") st.listenA += (now - st.lastTick) / 1000;
-    else st.listenB += (now - st.lastTick) / 1000;
+    if (activePlayer.side === "A") st.listenA += Math.max(0, (now - st.lastTick) / 1000);
+    else st.listenB += Math.max(0, (now - st.lastTick) / 1000);
     st.lastTick = now;
     st.activeSide = side;
     st.switches += 1;
 
-    const t0 = audioCtx.currentTime;
+    const t0 = ctx.currentTime;
     const fade = 0.02; // 20 ms click-free linear crossfade
     activePlayer.gainA.gain.cancelScheduledValues(t0);
     activePlayer.gainB.gain.cancelScheduledValues(t0);
@@ -321,29 +370,45 @@ async function playSide(tid, side) {
     return;
   }
 
-  stopActivePlayer();
+  // New track request: claim a fresh monotonic generation and immediately silence prior audio
+  const mySeq = ++playRequestSeq;
+  stopActivePlayerInternal(tid);
   if (loadEl) loadEl.textContent = "Loading lossless FLAC...";
+
   try {
     const { bufA, bufB } = await loadTrackBuffers(track);
-    if (audioCtx.state === "suspended") await audioCtx.resume();
-    if (loadEl) loadEl.textContent = "";
+    if (mySeq !== playRequestSeq) {
+      if (loadEl && loadEl.textContent === "Loading lossless FLAC...") loadEl.textContent = "";
+      return;
+    }
+    if (ctx.state === "suspended") await ctx.resume();
+    if (mySeq !== playRequestSeq) {
+      if (loadEl && loadEl.textContent === "Loading lossless FLAC...") loadEl.textContent = "";
+      return;
+    }
 
-    const srcA = audioCtx.createBufferSource();
-    const srcB = audioCtx.createBufferSource();
+    // Defense-in-depth: guarantee zero overlapping audio nodes exist before starting
+    stopActivePlayerInternal(null);
+
+    const srcA = ctx.createBufferSource();
+    const srcB = ctx.createBufferSource();
     srcA.buffer = bufA;
     srcB.buffer = bufB;
     srcA.loop = true;
     srcB.loop = true;
 
-    const gainA = audioCtx.createGain();
-    const gainB = audioCtx.createGain();
+    const gainA = ctx.createGain();
+    const gainB = ctx.createGain();
     gainA.gain.value = side === "A" ? 1.0 : 0.0;
     gainB.gain.value = side === "B" ? 1.0 : 0.0;
 
-    srcA.connect(gainA).connect(audioCtx.destination);
-    srcB.connect(gainB).connect(audioCtx.destination);
+    srcA.connect(gainA).connect(ctx.destination);
+    srcB.connect(gainB).connect(ctx.destination);
 
-    const startTime = audioCtx.currentTime + 0.03;
+    const nodeBundle = { srcA, srcB, gainA, gainB };
+    liveNodes.add(nodeBundle);
+
+    const startTime = ctx.currentTime + 0.03;
     srcA.start(startTime);
     srcB.start(startTime);
 
@@ -353,14 +418,17 @@ async function playSide(tid, side) {
 
     const duration = Math.min(bufA.duration, bufB.duration) || 10.0;
     const timer = setInterval(() => {
-      if (!activePlayer || activePlayer.tid !== tid) return;
+      if (!activePlayer || activePlayer.tid !== tid || mySeq !== playRequestSeq) {
+        clearInterval(timer);
+        return;
+      }
       const now = performance.now();
       const s = getStats(tid);
-      if (s.activeSide === "A") s.listenA += (now - s.lastTick) / 1000;
-      else if (s.activeSide === "B") s.listenB += (now - s.lastTick) / 1000;
+      if (s.activeSide === "A") s.listenA += Math.max(0, (now - s.lastTick) / 1000);
+      else if (s.activeSide === "B") s.listenB += Math.max(0, (now - s.lastTick) / 1000);
       s.lastTick = now;
       updateTrackBadges(tid);
-      const elapsed = Math.max(0, audioCtx.currentTime - startTime) % duration;
+      const elapsed = Math.max(0, ctx.currentTime - startTime) % duration;
       const bar = document.getElementById(`bar_${tid}`);
       if (bar) bar.style.width = `${((elapsed / duration) * 100).toFixed(1)}%`;
     }, 100);
@@ -370,7 +438,7 @@ async function playSide(tid, side) {
     document.getElementById(`btnB_${tid}`).classList.toggle("active-b", side === "B");
     updateTrackBadges(tid);
   } catch (err) {
-    if (loadEl) loadEl.textContent = "Error loading audio clip.";
+    if (mySeq === playRequestSeq && loadEl) loadEl.textContent = "Error loading audio clip — click again to retry.";
     console.error(err);
   }
 }
