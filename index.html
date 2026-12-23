@@ -641,10 +641,12 @@ function downloadBallot() {
   const ballot = buildBallot();
   if (!ballot) return;
   const blob = new Blob([JSON.stringify(ballot, null, 2) + "\n"], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
+  a.href = url;
   a.download = `ballot_${ballot.ballot_id}.json`;
   a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
   setStatus("Ballot JSON downloaded! Send this file back to the study coordinator.");
 }
 

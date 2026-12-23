@@ -25,16 +25,17 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Verify double-blind integrity (zero secret key leaks & valid manifest)
+      - name: Verify double-blind integrity (zero secret/source leaks & README/manifest SHA-256 sync)
         run: |
-          if find . -maxdepth 4 -name '*secret*' -not -path './.git/*' | grep -q .; then
-            echo "ERROR: secret key file detected in public study repository!" >&2
+          if find . -maxdepth 4 \( -name '*secret*' -o -name '*.rs' -o -name 'raw_sources' -o -name 'ballots' \) -not -path './.git/*' | grep -q .; then
+            echo "ERROR: private/source artifact detected in public study repository!" >&2
             exit 1
           fi
           test -f index.html
           test -f study_config.json
           test -f clips/manifest.json
-          python3 -c 'import json; m=json.load(open("clips/manifest.json")); assert len(m["tracks"])==5; print("Manifest OK:", m["key_commitment_sha256"])'
+          test -f README.md
+          python3 -c 'import json; m=json.load(open("clips/manifest.json")); assert len(m["tracks"])==5; sha=m["key_commitment_sha256"]; assert sha and sha in open("README.md").read(), f"README.md SHA-256 mismatch with manifest {sha}"; print("Manifest & README OK:", sha)'
 
       - name: Setup GitHub Pages
         uses: actions/configure-pages@v5

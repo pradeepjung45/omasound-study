@@ -1,9 +1,9 @@
 {
   "study_version": "omasound-p4-v1",
-  "generated_at_utc": "2026-12-20T10:10:09Z",
+  "generated_at_utc": "2026-12-23T16:21:37Z",
   "target_lufs": -18.0,
   "format": "flac",
-  "key_commitment_sha256": "31bcde982c32a2c71fef656f616338dbaa03adac3fd2f32f75f50d9c3daa1531",
+  "key_commitment_sha256": "826db829f9a76e08b6a609441a8ad859c8eb22dc4e3630493e7b94e45245effd",
   "tracks": [
     {
       "id": "t01",
@@ -62,8 +62,8 @@
       "duration_sec": 10.0,
       "sample_rate": 48000,
       "lufs_a": -18.0,
-      "lufs_b": -18.0,
-      "lufs_delta_lu": 0.0
+      "lufs_b": -18.1,
+      "lufs_delta_lu": 0.1
     }
   ]
 }
