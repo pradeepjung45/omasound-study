@@ -36,12 +36,22 @@
       padding: 18px 20px;
       margin-bottom: 16px;
     }
+    .card.active-card { border-color: rgba(56, 189, 248, 0.55); }
     .banner {
       background: rgba(56, 189, 248, 0.08);
       border: 1px solid rgba(56, 189, 248, 0.28);
       border-radius: 10px;
       padding: 12px 14px;
       font-size: 13.5px;
+      color: #cbd5e1;
+      margin-bottom: 16px;
+    }
+    .consent-box {
+      background: rgba(16, 185, 129, 0.07);
+      border: 1px solid rgba(16, 185, 129, 0.28);
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 13px;
       color: #cbd5e1;
       margin-bottom: 16px;
     }
@@ -70,6 +80,7 @@
       font: inherit;
       width: 100%;
     }
+    select:disabled { opacity: 0.45; cursor: not-allowed; }
     .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
     button {
       background: #1e293b;
@@ -121,6 +132,15 @@
     }
     label.opt:has(input:checked) { border-color: var(--ok); background: rgba(16, 185, 129, 0.12); }
     .small { font-size: 13px; color: var(--dim); }
+    .kbd {
+      display: inline-block;
+      padding: 1px 6px;
+      font: 600 11.5px ui-monospace, SFMono-Regular, Menlo, monospace;
+      background: var(--card-inner);
+      border: 1px solid var(--bdr);
+      border-radius: 5px;
+      color: var(--fg);
+    }
     .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; word-break: break-all; }
     #codeBox { display: none; margin-top: 12px; }
     #statusMsg { margin-top: 10px; font-size: 14px; min-height: 20px; }
@@ -133,35 +153,41 @@
 <div class="wrap">
   <h1>Double-Blind Laptop Speaker Listening Study</h1>
   <p class="lead">
-    Help evaluate an open-source Rust speaker DSP engine (<b>OmaSound</b>) in 3 minutes.
-    Every pair is loudness-matched to exact <b>-18.0 LUFS</b> (ITU-R BS.1770) and randomized — switching between <b>Sample A</b> and <b>Sample B</b> is instant and beat-synced.
+    Help evaluate an open-source Rust speaker DSP engine (<b>OmaSound</b>) in ~3 minutes.
+    Every pair is loudness-matched to <b>-18.0 LUFS (&plusmn;0.1 LU, ITU-R BS.1770)</b> and randomized — switching between <b>Sample A</b> and <b>Sample B</b> is instant and beat-synced.
   </p>
+
+  <div class="consent-box">
+    <b>Voluntary &amp; Anonymous Notice:</b> Participation is completely voluntary. This page stores no cookies, records no IP address or personal identifiers, and only submits the anonymous preference ballot below.
+    <b>Safe Listening:</b> Start at a moderate speaker volume (~60–75%) before adjusting to a comfortable level.
+  </div>
 
   <div class="banner">
     <b>How to get an accurate test:</b>
-    Listen on your <b>built-in laptop speakers</b> (no headphones) at comfortable volume (~70–80%).
-    If you already use OmaSound, EasyEffects, or JamesDSP on Linux, please pause/bypass it first so the clips are not processed twice.
-    For each track, listen to both <b>Sample A</b> and <b>Sample B</b> for at least <b>3 seconds</b>, then pick whichever sounds cleaner, fuller, and less harsh.
+    Listen on your <b>built-in laptop speakers</b> (no headphones, no phone speakers).
+    Track order and A/B assignment are randomized per session.
+    For each track, listen to both <b>Sample A</b> and <b>Sample B</b> for at least <b>3.0 seconds</b>, then select <b>whichever sample you prefer overall</b> (or <b>No Preference</b> if they sound equally good).
+    <div style="margin-top:6px;">
+      Keyboard shortcuts on active track: <span class="kbd">A</span> Sample A &middot; <span class="kbd">B</span> Sample B &middot; <span class="kbd">Space</span> Stop
+    </div>
   </div>
 
   <div class="card">
     <h2>Your Playback Setup (100% Anonymous)</h2>
     <div class="grid">
       <label class="field">
-        Listening Device
-        <select id="device" onchange="updateDeviceWarning()">
-          <option value="laptop_speakers" selected>Built-in Laptop Speakers (Required)</option>
+        Listening Device (Required)
+        <select id="device" onchange="updateSetupWarnings()">
+          <option value="" selected disabled>— Select playback device —</option>
+          <option value="laptop_speakers">Built-in Laptop Speakers (Target)</option>
           <option value="headphones">Headphones / Earbuds</option>
           <option value="external_speakers">External / Desktop Speakers</option>
+          <option value="phone_tablet">Phone / Tablet Speakers</option>
         </select>
       </label>
       <label class="field">
-        Laptop Model (Optional)
-        <input id="laptop" type="text" maxlength="64" placeholder="e.g. ThinkPad P14s, MacBook Air, Dell XPS" />
-      </label>
-      <label class="field">
         Operating System
-        <select id="os">
+        <select id="os" onchange="updateSetupWarnings()">
           <option value="Linux">Linux</option>
           <option value="Windows">Windows</option>
           <option value="macOS">macOS</option>
@@ -169,13 +195,24 @@
         </select>
       </label>
       <label class="field">
+        Other Speaker DSP / Audio Enhancements Paused?
+        <select id="dspBypassed">
+          <option value="yes" selected>Yes — no extra EQ/DSP active</option>
+          <option value="unsure">Unsure / OS default</option>
+          <option value="no">No — other EQ/DSP is active</option>
+        </select>
+      </label>
+      <label class="field">
+        Laptop Model (Optional)
+        <input id="laptop" type="text" maxlength="64" placeholder="e.g. ThinkPad P14s, Dell XPS 13, Framework 13" />
+      </label>
+      <label class="field">
         Anonymous Tag / ID (Optional)
         <input id="pid" type="text" maxlength="32" placeholder="Optional nickname or leave blank" />
       </label>
     </div>
-    <div id="deviceWarn" class="warn-box">
-      Please switch to your <b>built-in laptop speakers</b> for valid study results! If you submit while on headphones/external speakers, your ballot will be tagged and excluded from the laptop-speaker analysis.
-    </div>
+    <div id="deviceWarn" class="warn-box"></div>
+    <div id="osDspWarn" class="warn-box"></div>
   </div>
 
   <div id="tracks"></div>
@@ -183,7 +220,7 @@
   <div class="card">
     <h2>Submit Your Anonymous Vote</h2>
     <p id="submitHint" class="small" style="margin-top:0">
-      Click to copy your 1-line Vote Code (or download JSON) once all 5 tracks are rated.
+      Once all tracks are rated (with &ge;3.0s listened on both A and B), submit or copy your 1-line Vote Code below.
     </p>
     <div class="row">
       <button id="btnAutoSubmit" class="primary" style="display:none" onclick="submitOnline()">Submit Anonymous Vote (1-Click)</button>
@@ -192,19 +229,22 @@
     </div>
     <div id="statusMsg"></div>
     <div id="codeBox">
-      <p class="small" style="margin:6px 0">Your 1-line anonymous Vote Code (paste this back in the thread/form):</p>
+      <p id="codeBoxLabel" class="small" style="margin:6px 0">Your 1-line anonymous Vote Code (backup copy / paste in thread or form):</p>
       <textarea id="voteCodeText" class="mono" rows="3" readonly onclick="this.select()"></textarea>
     </div>
   </div>
 
   <footer id="footerCredits">
-    Loading audio attributions & cryptographic A/B key commitment...
+    Loading audio attributions &amp; cryptographic A/B key commitment...
   </footer>
 </div>
 
 <script>
 let manifest = { tracks: [] };
+let displayTracks = [];
 let studyConfig = {};
+let lastTouchedTid = null;
+
 const ballotId = (() => {
   const arr = new Uint8Array(5);
   (window.crypto || window.msCrypto).getRandomValues(arr);
@@ -217,22 +257,61 @@ const ballotId = (() => {
   const sel = document.getElementById("os");
   if (p.includes("linux") && !p.includes("android")) sel.value = "Linux";
   else if (p.includes("win")) sel.value = "Windows";
-  else if (p.includes("mac")) sel.value = "macOS";
+  else if (p.includes("mac") && !p.includes("iphone") && !p.includes("ipad")) sel.value = "macOS";
   else sel.value = "Other";
 })();
 
-function updateDeviceWarning() {
+function updateSetupWarnings() {
   const dev = document.getElementById("device").value;
-  document.getElementById("deviceWarn").style.display = dev === "laptop_speakers" ? "none" : "block";
+  const osVal = document.getElementById("os").value;
+  const devBox = document.getElementById("deviceWarn");
+  const osBox = document.getElementById("osDspWarn");
+
+  if (!dev || dev === "laptop_speakers") {
+    devBox.style.display = "none";
+  } else if (dev === "phone_tablet") {
+    devBox.innerHTML = "<b>Phone / Tablet detected:</b> Please take this test on a <b>laptop using built-in speakers</b> if possible. Phone/tablet ballots are logged separately and excluded from the laptop-speaker evaluation.";
+    devBox.style.display = "block";
+  } else {
+    devBox.innerHTML = "<b>Non-laptop device selected:</b> Please switch to your <b>built-in laptop speakers</b> for the primary study! Headphones and external desktop speaker ballots are tagged and excluded from the laptop-speaker analysis.";
+    devBox.style.display = "block";
+  }
+
+  if (osVal === "Linux") {
+    osBox.innerHTML = "<b>Linux setup check:</b> If you already run OmaSound, EasyEffects, JamesDSP, or CamillaDSP, please pause/bypass it during this test so clips are not processed twice.";
+    osBox.style.display = "block";
+  } else if (osVal === "Windows") {
+    osBox.innerHTML = "<b>Windows OEM DSP notice:</b> Many Windows laptops run factory Dolby Audio, Waves MaxxAudio, DTS, or Nahimic processing. Please disable Windows <i>Audio Enhancements</i> for this test if possible — Windows ballots are analyzed in a separate stratified group to avoid double-DSP bias.";
+    osBox.style.display = "block";
+  } else if (osVal === "macOS") {
+    osBox.innerHTML = "<b>macOS speaker DSP notice:</b> macOS applies built-in CoreAudio speaker processing (and Spatial Audio / eqMac if enabled). You are welcome to participate, and macOS ballots are analyzed in their own stratified subgroup to prevent double-DSP confounding.";
+    osBox.style.display = "block";
+  } else {
+    osBox.style.display = "none";
+  }
+}
+updateSetupWarnings();
+
+function shuffleArray(items) {
+  const arr = items.slice();
+  const buf = new Uint32Array(arr.length);
+  (window.crypto || window.msCrypto).getRandomValues(buf);
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = buf[i] % (i + 1);
+    const tmp = arr[i];
+    arr[i] = arr[j];
+    arr[j] = tmp;
+  }
+  return arr;
 }
 
-// Synchronized Web Audio A/B engine (strictly single active track at a time, race-proof)
+// Synchronized Web Audio A/B engine (strictly single active track at a time, race-proof, iOS Safari safe)
 let audioCtx = null;
-const bufferCache = new Map(); // tid -> Promise<{bufA, bufB}>
-const trackStats = new Map();  // tid -> {listenA, listenB, switches, activeSide, lastTick}
-const liveNodes = new Set();   // defense-in-depth registry of every started node bundle
-let activePlayer = null;       // {tid, srcA, srcB, gainA, gainB, startedAt, duration, side, timer}
-let playRequestSeq = 0;        // monotonic token canceling any stale in-flight async loads
+const bufferCache = new Map();
+const trackStats = new Map();
+const liveNodes = new Set();
+let activePlayer = null;
+let playRequestSeq = 0;
 
 function ensureAudioCtx() {
   if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -257,13 +336,15 @@ function updateTrackBadges(tid) {
 }
 
 function clearAllTrackUi(keepLoadTid = null) {
-  for (const t of (manifest.tracks || [])) {
+  for (const t of displayTracks) {
     const bar = document.getElementById(`bar_${t.id}`);
     if (bar) bar.style.width = "0%";
     const btnA = document.getElementById(`btnA_${t.id}`);
     const btnB = document.getElementById(`btnB_${t.id}`);
     if (btnA) btnA.classList.remove("active-a");
     if (btnB) btnB.classList.remove("active-b");
+    const card = document.getElementById(`card_${t.id}`);
+    if (card) card.classList.remove("active-card");
     if (t.id !== keepLoadTid) {
       const loadEl = document.getElementById(`load_${t.id}`);
       if (loadEl) loadEl.textContent = "";
@@ -309,11 +390,36 @@ function stopActivePlayerInternal(keepLoadTid = null) {
 }
 
 function stopActivePlayer() {
-  playRequestSeq += 1; // cancel any in-flight fetch/decode so it can never start after Stop
+  playRequestSeq += 1;
   stopActivePlayerInternal(null);
 }
 
 window.addEventListener("pagehide", () => stopActivePlayer());
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) stopActivePlayer();
+});
+
+// Keyboard shortcuts: A / B / Space for active (or most recently played) track
+document.addEventListener("keydown", (ev) => {
+  const tag = (ev.target && ev.target.tagName || "").toLowerCase();
+  if (tag === "input" || tag === "textarea" || tag === "select") return;
+  if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
+  const targetTid = (activePlayer && activePlayer.tid) || lastTouchedTid || (displayTracks[0] && displayTracks[0].id);
+  if (!targetTid) return;
+  const k = ev.key.toLowerCase();
+  if (k === "a") {
+    ev.preventDefault();
+    playSide(targetTid, "A");
+  } else if (k === "b") {
+    ev.preventDefault();
+    playSide(targetTid, "B");
+  } else if (ev.code === "Space") {
+    if (activePlayer) {
+      ev.preventDefault();
+      stopActivePlayer();
+    }
+  }
+});
 
 async function loadTrackBuffers(t) {
   if (!bufferCache.has(t.id)) {
@@ -328,7 +434,7 @@ async function loadTrackBuffers(t) {
       ]);
       return { bufA, bufB };
     })().catch(err => {
-      bufferCache.delete(t.id); // allow clean retry on transient network error
+      bufferCache.delete(t.id);
       throw err;
     });
     bufferCache.set(t.id, p);
@@ -337,14 +443,18 @@ async function loadTrackBuffers(t) {
 }
 
 async function playSide(tid, side) {
-  const track = manifest.tracks.find(x => x.id === tid);
+  const track = displayTracks.find(x => x.id === tid);
   if (!track) return;
+  lastTouchedTid = tid;
+
+  // CRITICAL (iOS Safari / WebKit): create & resume AudioContext synchronously inside user gesture BEFORE any await!
   const ctx = ensureAudioCtx();
+  const resumePromise = ctx.state === "suspended" ? ctx.resume().catch(() => {}) : Promise.resolve();
   const loadEl = document.getElementById(`load_${tid}`);
 
-  // Fast path: seamless in-track A <-> B crossfade on the already-playing track
+  // Fast path: seamless in-track A <-> B crossfade
   if (activePlayer && activePlayer.tid === tid) {
-    playRequestSeq += 1; // supersede any stale background load from another track
+    playRequestSeq += 1;
     if (activePlayer.side === side) return;
     const now = performance.now();
     const st = getStats(tid);
@@ -355,7 +465,7 @@ async function playSide(tid, side) {
     st.switches += 1;
 
     const t0 = ctx.currentTime;
-    const fade = 0.02; // 20 ms click-free linear crossfade
+    const fade = 0.02;
     activePlayer.gainA.gain.cancelScheduledValues(t0);
     activePlayer.gainB.gain.cancelScheduledValues(t0);
     activePlayer.gainA.gain.setValueAtTime(activePlayer.gainA.gain.value, t0);
@@ -370,25 +480,19 @@ async function playSide(tid, side) {
     return;
   }
 
-  // New track request: claim a fresh monotonic generation and immediately silence prior audio
   const mySeq = ++playRequestSeq;
   stopActivePlayerInternal(tid);
   if (loadEl) loadEl.textContent = "Loading lossless FLAC...";
 
   try {
-    const { bufA, bufB } = await loadTrackBuffers(track);
-    if (mySeq !== playRequestSeq) {
-      if (loadEl && loadEl.textContent === "Loading lossless FLAC...") loadEl.textContent = "";
-      return;
-    }
-    if (ctx.state === "suspended") await ctx.resume();
+    const [{ bufA, bufB }] = await Promise.all([loadTrackBuffers(track), resumePromise]);
     if (mySeq !== playRequestSeq) {
       if (loadEl && loadEl.textContent === "Loading lossless FLAC...") loadEl.textContent = "";
       return;
     }
 
-    // Defense-in-depth: guarantee zero overlapping audio nodes exist before starting
     stopActivePlayerInternal(null);
+    if (loadEl) loadEl.textContent = "";
 
     const srcA = ctx.createBufferSource();
     const srcB = ctx.createBufferSource();
@@ -436,6 +540,8 @@ async function playSide(tid, side) {
     activePlayer = { tid, srcA, srcB, gainA, gainB, startedAt: startTime, duration, side, timer };
     document.getElementById(`btnA_${tid}`).classList.toggle("active-a", side === "A");
     document.getElementById(`btnB_${tid}`).classList.toggle("active-b", side === "B");
+    const card = document.getElementById(`card_${tid}`);
+    if (card) card.classList.add("active-card");
     updateTrackBadges(tid);
   } catch (err) {
     if (mySeq === playRequestSeq && loadEl) loadEl.textContent = "Error loading audio clip — click again to retry.";
@@ -443,25 +549,37 @@ async function playSide(tid, side) {
   }
 }
 
+function onPreferenceChange(tid, val) {
+  const sel = document.getElementById(`strength_${tid}`);
+  if (!sel) return;
+  if (val === "tie") {
+    sel.value = "";
+    sel.disabled = true;
+  } else {
+    sel.disabled = false;
+  }
+}
+
 function renderTracks() {
   const root = document.getElementById("tracks");
   root.replaceChildren();
-  if (!manifest.tracks || !manifest.tracks.length) {
+  if (!displayTracks.length) {
     const empty = document.createElement("div");
     empty.className = "card";
-    empty.innerHTML = `<p class="small">No clips found yet. Run <code>python3 paper/listening_study/generate_blind_clips.py --track ...</code> first, then serve <code>paper/listening_study/site</code>.</p>`;
+    empty.innerHTML = `<p class="small">Audio clips are currently unavailable. Please refresh the page or check back shortly.</p>`;
     root.appendChild(empty);
     return;
   }
 
-  for (const t of manifest.tracks) {
+  displayTracks.forEach((t, idx) => {
     const card = document.createElement("div");
+    card.id = `card_${t.id}`;
     card.className = "card";
 
     const head = document.createElement("div");
     head.className = "track-head";
     const title = document.createElement("strong");
-    title.textContent = `${t.id.toUpperCase()} — ${t.label}`;
+    title.textContent = `Track ${idx + 1} of ${displayTracks.length} — ${t.label}`;
     const badge = document.createElement("span");
     badge.id = `badge_${t.id}`;
     badge.className = "badge";
@@ -508,6 +626,7 @@ function renderTracks() {
       inp.type = "radio";
       inp.name = `pref_${t.id}`;
       inp.value = val;
+      inp.onchange = () => onPreferenceChange(t.id, val);
       lbl.append(inp, document.createTextNode(" " + txt));
       choice.appendChild(lbl);
     }
@@ -516,21 +635,27 @@ function renderTracks() {
     const strRow = document.createElement("div");
     strRow.className = "row small";
     const strLbl = document.createElement("label");
-    strLbl.textContent = "Preference strength: ";
+    strLbl.textContent = "How strong is your preference? ";
     const sel = document.createElement("select");
     sel.id = `strength_${t.id}`;
     sel.style.width = "auto";
+    sel.disabled = true;
+    const defOpt = document.createElement("option");
+    defOpt.value = "";
+    defOpt.textContent = "— Select strength (for A or B) —";
+    defOpt.selected = true;
+    defOpt.disabled = true;
+    sel.appendChild(defOpt);
     for (const [v, name] of [
       ["1", "1 — Very Slight"],
       ["2", "2 — Mild"],
-      ["3", "3 — Clear (Default)"],
+      ["3", "3 — Clear"],
       ["4", "4 — Strong"],
       ["5", "5 — Night & Day"]
     ]) {
       const o = document.createElement("option");
       o.value = v;
       o.textContent = name;
-      if (v === "3") o.selected = true;
       sel.appendChild(o);
     }
     strLbl.appendChild(sel);
@@ -538,7 +663,7 @@ function renderTracks() {
     card.appendChild(strRow);
 
     root.appendChild(card);
-  }
+  });
 }
 
 function renderFooter() {
@@ -556,7 +681,7 @@ function renderFooter() {
     const commitDiv = document.createElement("div");
     commitDiv.className = "mono";
     commitDiv.style.marginTop = "6px";
-    commitDiv.textContent = `Key commitment SHA-256 (${manifest.study_version || "v1"}): ${manifest.key_commitment_sha256}`;
+    commitDiv.textContent = `Key commitment SHA-256 (${manifest.study_version || "v2"}): ${manifest.key_commitment_sha256}`;
     f.appendChild(commitDiv);
   }
 }
@@ -567,45 +692,74 @@ function setStatus(msg, isError = false) {
   el.className = isError ? "err-text" : "ok-text";
 }
 
+function flushActiveListenTime() {
+  if (!activePlayer) return;
+  const st = getStats(activePlayer.tid);
+  const now = performance.now();
+  if (st.activeSide === "A") st.listenA += Math.max(0, (now - st.lastTick) / 1000);
+  else if (st.activeSide === "B") st.listenB += Math.max(0, (now - st.lastTick) / 1000);
+  st.lastTick = now;
+  updateTrackBadges(activePlayer.tid);
+}
+
 function buildBallot() {
-  stopActivePlayer();
-  if (!manifest.tracks || !manifest.tracks.length) {
+  flushActiveListenTime();
+  if (!displayTracks.length) {
     setStatus("No tracks loaded.", true);
     return null;
   }
+  const deviceVal = document.getElementById("device").value;
+  if (!deviceVal) {
+    setStatus("Please select your Listening Device in the setup section above before submitting.", true);
+    document.getElementById("device").focus();
+    return null;
+  }
+
   const responses = [];
-  let shortListenTracks = [];
-  for (const t of manifest.tracks) {
+  const shortListenTracks = [];
+  for (let i = 0; i < displayTracks.length; i++) {
+    const t = displayTracks[i];
     const sel = document.querySelector(`input[name="pref_${t.id}"]:checked`);
     if (!sel) {
-      setStatus(`Please select your preference for ${t.id.toUpperCase()} (${t.label}) before submitting.`, true);
+      setStatus(`Please select your preference for Track ${i + 1} (${t.label}) before submitting.`, true);
+      return null;
+    }
+    const strRaw = document.getElementById(`strength_${t.id}`).value;
+    if (sel.value !== "tie" && !strRaw) {
+      setStatus(`Please select a preference strength (1–5) for Track ${i + 1} (${t.label}).`, true);
+      document.getElementById(`strength_${t.id}`).focus();
       return null;
     }
     const st = getStats(t.id);
-    if (st.listenA < 2.5 || st.listenB < 2.5) {
-      shortListenTracks.push(t.id.toUpperCase());
+    if (st.listenA < 3.0 || st.listenB < 3.0) {
+      shortListenTracks.push(`Track ${i + 1} (${t.label})`);
     }
     responses.push({
       track_id: t.id,
       preference: sel.value,
-      strength: Number(document.getElementById(`strength_${t.id}`).value),
+      strength: sel.value === "tie" ? null : Number(strRaw),
       listen_sec_a: Number(st.listenA.toFixed(1)),
       listen_sec_b: Number(st.listenB.toFixed(1)),
       switches: st.switches
     });
   }
   if (shortListenTracks.length > 0) {
-    setStatus(`Please listen at least 3 seconds to both Sample A and Sample B on: ${shortListenTracks.join(", ")}.`, true);
+    setStatus(`Please listen at least 3.0 seconds to both Sample A and Sample B on: ${shortListenTracks.join(", ")}.`, true);
     return null;
   }
 
+  // Only stop playback once validation succeeds!
+  stopActivePlayer();
+
   return {
-    schema: "omasound-ballot-v1",
+    schema: "omasound-ballot-v2",
     ballot_id: ballotId,
     participant_id: (document.getElementById("pid").value || ballotId).trim(),
-    listening_device: document.getElementById("device").value,
+    listening_device: deviceVal,
     laptop_model: (document.getElementById("laptop").value || "unknown").trim(),
     os: document.getElementById("os").value,
+    dsp_bypassed: document.getElementById("dspBypassed").value,
+    presentation_order: displayTracks.map(t => t.id),
     key_commitment_sha256: manifest.key_commitment_sha256 || "",
     timestamp_utc: new Date().toISOString(),
     responses
@@ -621,18 +775,22 @@ function encodeVoteCode(ballot) {
   return `OMASOUND-V1:${b64u}`;
 }
 
+function showCodeBox(code, labelText) {
+  document.getElementById("codeBox").style.display = "block";
+  if (labelText) document.getElementById("codeBoxLabel").textContent = labelText;
+  document.getElementById("voteCodeText").value = code;
+}
+
 async function copyVoteCode() {
   const ballot = buildBallot();
   if (!ballot) return;
   const code = encodeVoteCode(ballot);
-  document.getElementById("codeBox").style.display = "block";
-  const box = document.getElementById("voteCodeText");
-  box.value = code;
+  showCodeBox(code, "Your 1-line anonymous Vote Code (paste this back in the thread/form):");
   try {
     await navigator.clipboard.writeText(code);
     setStatus("1-line Vote Code copied to clipboard! Paste it back in the post/chat or form.");
   } catch (_) {
-    box.select();
+    document.getElementById("voteCodeText").select();
     setStatus("Vote Code ready below — copy it from the box!");
   }
 }
@@ -673,6 +831,10 @@ async function submitOnline() {
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
         body: form.toString()
       });
+      submittedAlready = true;
+      btn.textContent = "Vote Sent — Thank You!";
+      setStatus("Anonymous vote sent! Because browser no-cors form posts cannot confirm server receipt, your backup 1-line Vote Code is shown below just in case.");
+      showCodeBox(code, "Backup 1-line Vote Code (optional — only needed if you want a copy or to paste manually):");
     } else if (studyConfig.formspree_url) {
       const res = await fetch(studyConfig.formspree_url, {
         method: "POST",
@@ -680,15 +842,16 @@ async function submitOnline() {
         body: JSON.stringify({ vote_code: code, ballot })
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      submittedAlready = true;
+      btn.textContent = "Vote Submitted — Thank You!";
+      setStatus("Anonymous vote recorded cleanly! Thank you for helping with the OmaSound study.");
     } else {
       throw new Error("Online endpoint not configured.");
     }
-    submittedAlready = true;
-    btn.textContent = "Vote Submitted — Thank You!";
-    setStatus("Anonymous vote recorded cleanly! Thank you for helping with the OmaSound study.");
   } catch (err) {
     btn.disabled = false;
-    setStatus("Direct submit failed — click 'Copy 1-Line Vote Code' or 'Download Ballot JSON' instead.", true);
+    showCodeBox(code, "Direct submit could not reach the form — copy your backup 1-line Vote Code below:");
+    setStatus("Direct submit failed — your backup Vote Code is ready below (or click Download Ballot JSON).", true);
     console.error(err);
   }
 }
@@ -697,7 +860,8 @@ Promise.all([
   fetch("clips/manifest.json").then(r => r.ok ? r.json() : { tracks: [] }).catch(() => ({ tracks: [] })),
   fetch("study_config.json").then(r => r.ok ? r.json() : {}).catch(() => ({}))
 ]).then(([m, cfg]) => {
-  manifest = m;
+  manifest = m || { tracks: [] };
+  displayTracks = shuffleArray(manifest.tracks || []);
   studyConfig = cfg || {};
   const hasAuto = Boolean((studyConfig.google_form_action_url && studyConfig.google_form_entry_id) || studyConfig.formspree_url);
   if (hasAuto) {

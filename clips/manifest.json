@@ -1,18 +1,37 @@
 {
-  "study_version": "omasound-p4-v1",
-  "generated_at_utc": "2026-12-23T16:21:37Z",
+  "study_version": "omasound-p4-v2",
+  "generated_at_utc": "2026-12-26T03:11:03Z",
   "target_lufs": -18.0,
   "format": "flac",
-  "key_commitment_sha256": "826db829f9a76e08b6a609441a8ad859c8eb22dc4e3630493e7b94e45245effd",
+  "key_commitment_sha256": "4362b479b763667d7d04b8239c7fec41daf69198b78b2ef3b6b187b3eaa0d369",
+  "render_provenance": {
+    "git_commit": "1dd6574a06a7",
+    "git_working_tree_dirty": true,
+    "lv2_so_sha256": "25aca32d10109610d26b37911b68ecf89e53de492cafc6915209920cd29775e8",
+    "seed": 20261226,
+    "duration_sec": 10.0,
+    "volume": 0.8,
+    "mode": "Auto",
+    "tier": "Fidelity",
+    "hpf_hz": 95.0,
+    "bass_boost": 0.9,
+    "width": 0.72,
+    "thermal_db": -10.0,
+    "fast_ceiling_db": -1.0,
+    "profile_eq_active": false,
+    "note": "Universal hardware-agnostic LV2 render (profile_eq_active=false) loudness-matched to -18.0 LUFS (+/-0.1 LU)."
+  },
   "tracks": [
     {
       "id": "t01",
       "label": "Hip-Hop & Sub-Bass",
       "credit": "Griphop \u2014 Kevin MacLeod (incompetech.com), CC BY 4.0",
+      "source_start_sec": 75.0,
       "clip_a": "clips/t01_A.flac",
       "clip_b": "clips/t01_B.flac",
       "duration_sec": 10.0,
       "sample_rate": 48000,
+      "latency_aligned_frames": 120,
       "lufs_a": -18.0,
       "lufs_b": -18.0,
       "lufs_delta_lu": 0.0
@@ -21,10 +40,12 @@
       "id": "t02",
       "label": "Rock & Percussion",
       "credit": "Big Rock \u2014 Kevin MacLeod (incompetech.com), CC BY 4.0",
+      "source_start_sec": 105.0,
       "clip_a": "clips/t02_A.flac",
       "clip_b": "clips/t02_B.flac",
       "duration_sec": 10.0,
       "sample_rate": 48000,
+      "latency_aligned_frames": 120,
       "lufs_a": -18.0,
       "lufs_b": -18.0,
       "lufs_delta_lu": 0.0
@@ -33,10 +54,12 @@
       "id": "t03",
       "label": "Cinematic & Orchestral",
       "credit": "The Complex \u2014 Kevin MacLeod (incompetech.com), CC BY 4.0",
+      "source_start_sec": 140.0,
       "clip_a": "clips/t03_A.flac",
       "clip_b": "clips/t03_B.flac",
       "duration_sec": 10.0,
       "sample_rate": 48000,
+      "latency_aligned_frames": 120,
       "lufs_a": -18.0,
       "lufs_b": -18.0,
       "lufs_delta_lu": 0.0
@@ -45,10 +68,12 @@
       "id": "t04",
       "label": "Acoustic & Mellow",
       "credit": "Midsummer Sky \u2014 Kevin MacLeod (incompetech.com), CC BY 4.0",
+      "source_start_sec": 80.0,
       "clip_a": "clips/t04_A.flac",
       "clip_b": "clips/t04_B.flac",
       "duration_sec": 10.0,
       "sample_rate": 48000,
+      "latency_aligned_frames": 120,
       "lufs_a": -18.0,
       "lufs_b": -18.0,
       "lufs_delta_lu": 0.0
@@ -57,13 +82,15 @@
       "id": "t05",
       "label": "Spoken Word / Voice",
       "credit": "The City Dead-House (Walt Whitman) \u2014 LibriVox, Public Domain (CC0)",
+      "source_start_sec": 78.0,
       "clip_a": "clips/t05_A.flac",
       "clip_b": "clips/t05_B.flac",
       "duration_sec": 10.0,
       "sample_rate": 48000,
+      "latency_aligned_frames": 120,
       "lufs_a": -18.0,
-      "lufs_b": -18.1,
-      "lufs_delta_lu": 0.1
+      "lufs_b": -18.0,
+      "lufs_delta_lu": 0.0
     }
   ]
 }
