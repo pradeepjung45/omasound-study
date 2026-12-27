@@ -307,7 +307,9 @@ function shuffleArray(items) {
 
 // Synchronized Web Audio A/B engine (strictly single active track at a time, race-proof, iOS Safari safe)
 let audioCtx = null;
-const bufferCache = new Map();
+const rawBytesCache = new Map(); // tid -> Promise<{arrA, arrB}> (background prefetched while reading)
+const readyTracks = new Set();   // tid -> raw bytes or decoded AudioBuffers already cached in RAM
+const bufferCache = new Map();   // tid -> Promise<{bufA, bufB}>
 const trackStats = new Map();
 const liveNodes = new Set();
 let activePlayer = null;
@@ -347,7 +349,7 @@ function clearAllTrackUi(keepLoadTid = null) {
     if (card) card.classList.remove("active-card");
     if (t.id !== keepLoadTid) {
       const loadEl = document.getElementById(`load_${t.id}`);
-      if (loadEl) loadEl.textContent = "";
+      if (loadEl) loadEl.textContent = readyTracks.has(t.id) ? "Ready ✓" : "";
     }
   }
 }
@@ -421,17 +423,92 @@ document.addEventListener("keydown", (ev) => {
   }
 });
 
+async function fetchWithProgress(url, onProgress) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
+  const total = Number(res.headers.get("content-length") || 0);
+  if (!res.body || !total || !onProgress) {
+    return await res.arrayBuffer();
+  }
+  const reader = res.body.getReader();
+  const chunks = [];
+  let loaded = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value);
+    loaded += value.byteLength;
+    onProgress(loaded, total);
+  }
+  const merged = new Uint8Array(loaded);
+  let off = 0;
+  for (const c of chunks) {
+    merged.set(c, off);
+    off += c.byteLength;
+  }
+  return merged.buffer;
+}
+
+function prefetchTrackBytes(t, showProgress = false) {
+  if (bufferCache.has(t.id)) {
+    readyTracks.add(t.id);
+    return Promise.resolve(null);
+  }
+  if (!rawBytesCache.has(t.id)) {
+    const prog = { aLoaded: 0, aTotal: 0, bLoaded: 0, bTotal: 0 };
+    const report = () => {
+      const el = document.getElementById(`load_${t.id}`);
+      if (!el || readyTracks.has(t.id)) return;
+      const tot = prog.aTotal + prog.bTotal;
+      const got = prog.aLoaded + prog.bLoaded;
+      if (tot > 0 && (showProgress || el.dataset.activeLoad === "1")) {
+        const pct = Math.min(99, Math.round((got / tot) * 100));
+        el.textContent = `Loading audio… ${pct}%`;
+      }
+    };
+    const p = Promise.all([
+      fetchWithProgress(t.clip_a, (l, tot) => { prog.aLoaded = l; prog.aTotal = tot; report(); }),
+      fetchWithProgress(t.clip_b, (l, tot) => { prog.bLoaded = l; prog.bTotal = tot; report(); })
+    ]).then(([arrA, arrB]) => {
+      readyTracks.add(t.id);
+      const el = document.getElementById(`load_${t.id}`);
+      if (el && el.dataset.activeLoad !== "1") el.textContent = "Ready ✓";
+      return { arrA, arrB };
+    }).catch(err => {
+      rawBytesCache.delete(t.id);
+      throw err;
+    });
+    rawBytesCache.set(t.id, p);
+  }
+  return rawBytesCache.get(t.id);
+}
+
+async function prefetchAllInOrder() {
+  // Fetch strictly one track at a time in shuffled display order so Track 1 gets 100% bandwidth
+  // while the listener selects their playback device, and Tracks 2-5 finish while they listen.
+  for (const t of displayTracks) {
+    try {
+      await prefetchTrackBytes(t, false);
+      // If user already unlocked AudioContext on an earlier track, silently pre-decode next tracks too!
+      if (audioCtx && audioCtx.state === "running" && !bufferCache.has(t.id)) {
+        await loadTrackBuffers(t).catch(() => {});
+      }
+    } catch (_) {}
+  }
+}
+
 async function loadTrackBuffers(t) {
   if (!bufferCache.has(t.id)) {
     const p = (async () => {
       const ctx = ensureAudioCtx();
-      const [resA, resB] = await Promise.all([fetch(t.clip_a), fetch(t.clip_b)]);
-      if (!resA.ok || !resB.ok) throw new Error(`Failed loading audio for ${t.id}`);
-      const [arrA, arrB] = await Promise.all([resA.arrayBuffer(), resB.arrayBuffer()]);
+      const { arrA, arrB } = await prefetchTrackBytes(t, true);
+      // Slice before decodeAudioData because Web Audio detaches the passed ArrayBuffer
       const [bufA, bufB] = await Promise.all([
-        ctx.decodeAudioData(arrA),
-        ctx.decodeAudioData(arrB)
+        ctx.decodeAudioData(arrA.slice(0)),
+        ctx.decodeAudioData(arrB.slice(0))
       ]);
+      rawBytesCache.delete(t.id); // free compressed bytes once decoded PCM is cached
+      readyTracks.add(t.id);
       return { bufA, bufB };
     })().catch(err => {
       bufferCache.delete(t.id);
@@ -482,17 +559,21 @@ async function playSide(tid, side) {
 
   const mySeq = ++playRequestSeq;
   stopActivePlayerInternal(tid);
-  if (loadEl) loadEl.textContent = "Loading lossless FLAC...";
+  if (loadEl) {
+    loadEl.dataset.activeLoad = "1";
+    loadEl.textContent = readyTracks.has(tid) ? "Decoding…" : "Loading audio…";
+  }
 
   try {
     const [{ bufA, bufB }] = await Promise.all([loadTrackBuffers(track), resumePromise]);
+    if (loadEl) delete loadEl.dataset.activeLoad;
     if (mySeq !== playRequestSeq) {
-      if (loadEl && loadEl.textContent === "Loading lossless FLAC...") loadEl.textContent = "";
+      if (loadEl) loadEl.textContent = readyTracks.has(tid) ? "Ready ✓" : "";
       return;
     }
 
     stopActivePlayerInternal(null);
-    if (loadEl) loadEl.textContent = "";
+    if (loadEl) loadEl.textContent = "Ready ✓";
 
     const srcA = ctx.createBufferSource();
     const srcB = ctx.createBufferSource();
@@ -544,6 +625,7 @@ async function playSide(tid, side) {
     if (card) card.classList.add("active-card");
     updateTrackBadges(tid);
   } catch (err) {
+    if (loadEl) delete loadEl.dataset.activeLoad;
     if (mySeq === playRequestSeq && loadEl) loadEl.textContent = "Error loading audio clip — click again to retry.";
     console.error(err);
   }
@@ -873,6 +955,7 @@ Promise.all([
   }
   renderTracks();
   renderFooter();
+  prefetchAllInOrder();
 });
 </script>
 </body>
