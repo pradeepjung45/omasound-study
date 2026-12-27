@@ -215,6 +215,10 @@
     <div id="osDspWarn" class="warn-box"></div>
   </div>
 
+  <div id="preloadBanner" class="consent-box" style="display:none; background: rgba(56,189,248,0.08); border-color: rgba(56,189,248,0.3);">
+    <span id="preloadText">Preloading audio clips automatically...</span>
+  </div>
+
   <div id="tracks"></div>
 
   <div class="card">
@@ -449,30 +453,55 @@ async function fetchWithProgress(url, onProgress) {
   return merged.buffer;
 }
 
-function prefetchTrackBytes(t, showProgress = false) {
+function updatePreloadBanner() {
+  const box = document.getElementById("preloadBanner");
+  const txt = document.getElementById("preloadText");
+  if (!box || !txt || !displayTracks.length) return;
+  box.style.display = "block";
+  const done = readyTracks.size;
+  const total = displayTracks.length;
+  if (done >= total) {
+    box.style.background = "rgba(16, 185, 129, 0.10)";
+    box.style.borderColor = "rgba(16, 185, 129, 0.40)";
+    txt.innerHTML = `<b>All ${total}/${total} audio tracks preloaded &amp; ready ✓</b> — Play and A/B switching are instant!`;
+  } else {
+    txt.textContent = `Preloading audio automatically in the background: ${done}/${total} tracks ready (you can press Play on any ready track right away)...`;
+  }
+}
+
+function prefetchTrackBytes(t, showProgress = true) {
   if (bufferCache.has(t.id)) {
     readyTracks.add(t.id);
+    updatePreloadBanner();
     return Promise.resolve(null);
   }
   if (!rawBytesCache.has(t.id)) {
+    const ver = encodeURIComponent((manifest.key_commitment_sha256 || "v3").slice(0, 8));
+    const urlA = `${t.clip_a}?v=${ver}`;
+    const urlB = `${t.clip_b}?v=${ver}`;
     const prog = { aLoaded: 0, aTotal: 0, bLoaded: 0, bTotal: 0 };
+    const initEl = document.getElementById(`load_${t.id}`);
+    if (initEl && !readyTracks.has(t.id)) {
+      initEl.textContent = "Preloading…";
+    }
     const report = () => {
       const el = document.getElementById(`load_${t.id}`);
       if (!el || readyTracks.has(t.id)) return;
       const tot = prog.aTotal + prog.bTotal;
       const got = prog.aLoaded + prog.bLoaded;
-      if (tot > 0 && (showProgress || el.dataset.activeLoad === "1")) {
+      if (tot > 0) {
         const pct = Math.min(99, Math.round((got / tot) * 100));
-        el.textContent = `Loading audio… ${pct}%`;
+        el.textContent = (el.dataset.activeLoad === "1" || showProgress) ? `Loading… ${pct}%` : `Preloading… ${pct}%`;
       }
     };
     const p = Promise.all([
-      fetchWithProgress(t.clip_a, (l, tot) => { prog.aLoaded = l; prog.aTotal = tot; report(); }),
-      fetchWithProgress(t.clip_b, (l, tot) => { prog.bLoaded = l; prog.bTotal = tot; report(); })
+      fetchWithProgress(urlA, (l, tot) => { prog.aLoaded = l; prog.aTotal = tot; report(); }),
+      fetchWithProgress(urlB, (l, tot) => { prog.bLoaded = l; prog.bTotal = tot; report(); })
     ]).then(([arrA, arrB]) => {
       readyTracks.add(t.id);
       const el = document.getElementById(`load_${t.id}`);
       if (el && el.dataset.activeLoad !== "1") el.textContent = "Ready ✓";
+      updatePreloadBanner();
       return { arrA, arrB };
     }).catch(err => {
       rawBytesCache.delete(t.id);
@@ -484,17 +513,25 @@ function prefetchTrackBytes(t, showProgress = false) {
 }
 
 async function prefetchAllInOrder() {
-  // Fetch strictly one track at a time in shuffled display order so Track 1 gets 100% bandwidth
-  // while the listener selects their playback device, and Tracks 2-5 finish while they listen.
-  for (const t of displayTracks) {
-    try {
-      await prefetchTrackBytes(t, false);
-      // If user already unlocked AudioContext on an earlier track, silently pre-decode next tracks too!
-      if (audioCtx && audioCtx.state === "running" && !bufferCache.has(t.id)) {
-        await loadTrackBuffers(t).catch(() => {});
-      }
-    } catch (_) {}
+  if (!displayTracks.length) return;
+  updatePreloadBanner();
+  // Prioritize Track 1 first for fastest time-to-first-play, then preload remaining tracks 2 at a time!
+  try {
+    await prefetchTrackBytes(displayTracks[0], false);
+  } catch (_) {}
+  const rest = displayTracks.slice(1);
+  for (let i = 0; i < rest.length; i += 2) {
+    const batch = rest.slice(i, i + 2);
+    await Promise.all(batch.map(async (t) => {
+      try {
+        await prefetchTrackBytes(t, false);
+        if (audioCtx && audioCtx.state === "running" && !bufferCache.has(t.id)) {
+          await loadTrackBuffers(t).catch(() => {});
+        }
+      } catch (_) {}
+    }));
   }
+  updatePreloadBanner();
 }
 
 async function loadTrackBuffers(t) {
@@ -939,8 +976,8 @@ async function submitOnline() {
 }
 
 Promise.all([
-  fetch("clips/manifest.json").then(r => r.ok ? r.json() : { tracks: [] }).catch(() => ({ tracks: [] })),
-  fetch("study_config.json").then(r => r.ok ? r.json() : {}).catch(() => ({}))
+  fetch("clips/manifest.json", { cache: "no-cache" }).then(r => r.ok ? r.json() : { tracks: [] }).catch(() => ({ tracks: [] })),
+  fetch("study_config.json", { cache: "no-cache" }).then(r => r.ok ? r.json() : {}).catch(() => ({}))
 ]).then(([m, cfg]) => {
   manifest = m || { tracks: [] };
   displayTracks = shuffleArray(manifest.tracks || []);
